@@ -1,0 +1,41 @@
+# ========================================
+# SISTEMA DE ALOCAÇÃO ULTRA RÁPIDO
+# Docker Compose para orquestração
+# ========================================
+
+version: '3.8'
+
+services:
+  # Aplicação principal
+  app:
+    build: .
+    container_name: sistema_alocacao
+    ports:
+      - "5000:5000"
+    volumes:
+      # Montar dados persistentes
+      - ./data:/app/data
+      - ./bancos_duckdb:/app/bancos_duckdb
+      - ./templates:/app/templates
+    environment:
+      - FLASK_ENV=production
+      - FLASK_DEBUG=0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Processamento de dados (opcional - para processar XML)
+  processor:
+    build: .
+    container_name: sistema_processor
+    volumes:
+      - ./data:/app/data
+      - ./bancos_duckdb:/app/bancos_duckdb
+    command: ["python", "main.py"]
+    restart: "no"
+    depends_on:
+      - app
