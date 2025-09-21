@@ -1,357 +1,290 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Aplicação Web para Consulta de Pacientes
-Interface web moderna para consultar o banco DuckDB
-"""
-
-from flask import Flask, render_template, request, jsonify, redirect, url_for
+from flask import Flask, render_template, request, jsonify
 import duckdb
 import os
-import json
-from datetime import datetime
+import pandas as pd
 
 app = Flask(__name__)
 
-class ConsultorWeb:
-    """Consultor web para DuckDB."""
-    
-    def __init__(self, banco_duckdb='pacientes_duckdb.db'):
-        self.banco_duckdb = banco_duckdb
-        self.conn = None
-    
-    def conectar(self):
-        """Conecta ao DuckDB."""
-        try:
-            self.conn = duckdb.connect(self.banco_duckdb)
-            return True
-        except Exception as e:
-            print(f"Erro ao conectar: {e}")
-            return False
-    
-    def desconectar(self):
-        """Desconecta do DuckDB."""
-        if self.conn:
-            self.conn.close()
-    
-    def buscar_pacientes(self, filtros=None, pagina=1, limite=50):
-        """Busca pacientes com filtros."""
-        if not self.conn:
-            return [], 0
-        
-        try:
-            # Construir query base com JOIN para municípios
-            query = """
-                SELECT p.id, p.codigo, p.cpf, p.nome_completo, p.genero, 
-                       p.cod_municipio, 
-                       CASE 
-                           WHEN m.nome IS NOT NULL THEN m.nome
-                           ELSE 'Código ' || p.cod_municipio
-                       END as municipio_nome, 
-                       p.bairro, p.convenio, p.cid_10
-                FROM pacientes_duckdb p 
-                LEFT JOIN municipios m ON p.cod_municipio = m.codigo_ibge
-                WHERE 1=1
-            """
-            params = []
-            
-            # Aplicar filtros
-            if filtros:
-                if filtros.get('nome'):
-                    query += " AND p.nome_completo ILIKE ?"
-                    params.append(f"%{filtros['nome']}%")
-                
-                if filtros.get('cpf'):
-                    query += " AND p.cpf LIKE ?"
-                    params.append(f"%{filtros['cpf']}%")
-                
-                if filtros.get('codigo'):
-                    query += " AND p.codigo ILIKE ?"
-                    params.append(f"%{filtros['codigo']}%")
-                
-                if filtros.get('genero'):
-                    query += " AND p.genero = ?"
-                    params.append(filtros['genero'])
-                
-                if filtros.get('convenio'):
-                    query += " AND p.convenio = ?"
-                    params.append(filtros['convenio'])
-                
-                if filtros.get('cid_10'):
-                    query += " AND p.cid_10 ILIKE ?"
-                    params.append(f"%{filtros['cid_10']}%")
-                
-                if filtros.get('municipio'):
-                    query += " AND p.cod_municipio = ?"
-                    params.append(filtros['municipio'])
-                
-                if filtros.get('bairro'):
-                    query += " AND p.bairro ILIKE ?"
-                    params.append(f"%{filtros['bairro']}%")
-            
-            # Contar total
-            count_query = f"SELECT COUNT(*) FROM ({query})"
-            total = self.conn.execute(count_query, params).fetchone()[0]
-            
-            # Aplicar paginação
-            offset = (pagina - 1) * limite
-            query += f" ORDER BY p.nome_completo LIMIT {limite} OFFSET {offset}"
-            
-            # Executar query
-            resultados = self.conn.execute(query, params).fetchall()
-            
-            # Converter para dicionários
-            pacientes = []
-            for resultado in resultados:
-                paciente = {
-                    'id': resultado[0],
-                    'codigo': resultado[1],
-                    'cpf': resultado[2],
-                    'nome_completo': resultado[3],
-                    'genero': resultado[4],
-                    'cod_municipio': resultado[5],
-                    'municipio_nome': resultado[6],
-                    'bairro': resultado[7],
-                    'convenio': resultado[8],
-                    'cid_10': resultado[9]
-                }
-                pacientes.append(paciente)
-            
-            return pacientes, total
-            
-        except Exception as e:
-            print(f"Erro na busca: {e}")
-            return [], 0
-    
-    def obter_estatisticas(self):
-        """Obtém estatísticas gerais."""
-        if not self.conn:
-            return {}
-        
-        try:
-            stats = {}
-            
-            # Total de pacientes
-            stats['total'] = self.conn.execute("SELECT COUNT(*) FROM pacientes_duckdb").fetchone()[0]
-            
-            # Por gênero
-            stats['genero'] = dict(self.conn.execute("""
-                SELECT genero, COUNT(*) 
-                FROM pacientes_duckdb 
-                WHERE genero IS NOT NULL 
-                GROUP BY genero
-            """).fetchall())
-            
-            # Por convênio
-            stats['convenio'] = dict(self.conn.execute("""
-                SELECT convenio, COUNT(*) 
-                FROM pacientes_duckdb 
-                WHERE convenio IS NOT NULL 
-                GROUP BY convenio
-            """).fetchall())
-            
-            # Top CID-10
-            stats['top_cid10'] = self.conn.execute("""
-                SELECT cid_10, COUNT(*) as total 
-                FROM pacientes_duckdb 
-                WHERE cid_10 IS NOT NULL AND cid_10 != '' 
-                GROUP BY cid_10 
-                ORDER BY total DESC 
-                LIMIT 10
-            """).fetchall()
-            
-            return stats
-            
-        except Exception as e:
-            print(f"Erro nas estatísticas: {e}")
-            return {}
-    
-    def obter_opcoes_filtros(self):
-        """Obtém opções para os filtros."""
-        if not self.conn:
-            return {}
-        
-        try:
-            opcoes = {}
-            
-            # Gêneros únicos
-            opcoes['generos'] = [row[0] for row in self.conn.execute("""
-                SELECT DISTINCT genero 
-                FROM pacientes_duckdb 
-                WHERE genero IS NOT NULL 
-                ORDER BY genero
-            """).fetchall()]
-            
-            # Convênios únicos
-            opcoes['convenios'] = [row[0] for row in self.conn.execute("""
-                SELECT DISTINCT convenio 
-                FROM pacientes_duckdb 
-                WHERE convenio IS NOT NULL 
-                ORDER BY convenio
-            """).fetchall()]
-            
-            # Top municípios com nomes - mostrar códigos que têm correspondência
-            opcoes['municipios'] = self.conn.execute("""
-                SELECT p.cod_municipio, m.nome as municipio_nome, COUNT(*) as total 
-                FROM pacientes_duckdb p 
-                INNER JOIN municipios m ON p.cod_municipio = m.codigo_ibge
-                WHERE p.cod_municipio IS NOT NULL 
-                GROUP BY p.cod_municipio, m.nome 
-                ORDER BY total DESC 
-                LIMIT 50
-            """).fetchall()
-            
-            # Adicionar códigos sem correspondência com indicação
-            opcoes['municipios_sem_nome'] = self.conn.execute("""
-                SELECT p.cod_municipio, COUNT(*) as total 
-                FROM pacientes_duckdb p 
-                LEFT JOIN municipios m ON p.cod_municipio = m.codigo_ibge
-                WHERE p.cod_municipio IS NOT NULL AND m.codigo_ibge IS NULL
-                GROUP BY p.cod_municipio 
-                ORDER BY total DESC 
-                LIMIT 20
-            """).fetchall()
-            
-            return opcoes
-            
-        except Exception as e:
-            print(f"Erro nas opções: {e}")
-            return {}
+# Configuração do banco DuckDB
+BANCO_DUCKDB = 'bancos_duckdb/sistema_principal.db'
 
-# Instância global do consultor
-consultor = ConsultorWeb()
+def conectar_banco():
+    """Conecta ao banco DuckDB."""
+    try:
+        if not os.path.exists(BANCO_DUCKDB):
+            return None, f"Banco não encontrado: {BANCO_DUCKDB}"
+        
+        conn = duckdb.connect(BANCO_DUCKDB)
+        return conn, None
+    except Exception as e:
+        return None, f"Erro ao conectar: {str(e)}"
 
 @app.route('/')
 def index():
     """Página principal."""
-    if not consultor.conectar():
-        return "Erro ao conectar ao banco de dados", 500
-    
-    try:
-        stats = consultor.obter_estatisticas()
-        opcoes = consultor.obter_opcoes_filtros()
-        
-        return render_template('index.html', stats=stats, opcoes=opcoes)
-    finally:
-        consultor.desconectar()
-
-@app.route('/api/pacientes')
-def api_pacientes():
-    """API para buscar pacientes."""
-    if not consultor.conectar():
-        return jsonify({'error': 'Erro ao conectar ao banco'}), 500
-    
-    try:
-        # Obter parâmetros
-        pagina = int(request.args.get('pagina', 1))
-        limite = int(request.args.get('limite', 50))
-        
-        # Obter filtros
-        filtros = {
-            'nome': request.args.get('nome', '').strip(),
-            'cpf': request.args.get('cpf', '').strip(),
-            'codigo': request.args.get('codigo', '').strip(),
-            'genero': request.args.get('genero', '').strip(),
-            'convenio': request.args.get('convenio', '').strip(),
-            'cid_10': request.args.get('cid_10', '').strip(),
-            'municipio': request.args.get('municipio', '').strip(),
-            'bairro': request.args.get('bairro', '').strip()
+    # Buscar estatísticas básicas
+    conn, erro = conectar_banco()
+    if erro:
+        stats = {
+            'total': 0, 
+            'tipos': [],
+            'genero': {'M': 0, 'F': 0},
+            'convenio': {'SIM': 0, 'NAO': 0}
         }
-        
-        # Remover filtros vazios
-        filtros = {k: v for k, v in filtros.items() if v}
-        
-        # Buscar pacientes
-        pacientes, total = consultor.buscar_pacientes(filtros, pagina, limite)
-        
-        # Calcular paginação
-        total_paginas = (total + limite - 1) // limite
-        
-        return jsonify({
-            'pacientes': pacientes,
-            'paginacao': {
-                'pagina_atual': pagina,
-                'total_paginas': total_paginas,
-                'total_registros': total,
-                'limite': limite
+    else:
+        try:
+            # Total de pessoas
+            total_pessoas = conn.execute("SELECT COUNT(*) FROM pessoas").fetchone()[0]
+            
+            # Por tipo
+            tipos = conn.execute("""
+                SELECT tipo, COUNT(*) as total 
+                FROM pessoas 
+                GROUP BY tipo 
+                ORDER BY total DESC
+            """).df()
+            
+            # Por gênero
+            genero = conn.execute("""
+                SELECT genero, COUNT(*) as total 
+                FROM pessoas 
+                WHERE genero IS NOT NULL
+                GROUP BY genero
+            """).df()
+            genero_dict = {row['genero']: row['total'] for _, row in genero.iterrows()}
+            
+            # Por convênio
+            convenio = conn.execute("""
+                SELECT convenio, COUNT(*) as total 
+                FROM pessoas 
+                WHERE convenio IS NOT NULL
+                GROUP BY convenio
+            """).df()
+            convenio_dict = {row['convenio']: row['total'] for _, row in convenio.iterrows()}
+            
+            conn.close()
+            
+            stats = {
+                'total': total_pessoas,
+                'tipos': tipos.to_dict('records'),
+                'genero': genero_dict,
+                'convenio': convenio_dict
             }
-        })
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-    finally:
-        consultor.desconectar()
+        except Exception as e:
+            print(f"Erro ao buscar estatísticas: {e}")
+            stats = {
+                'total': 0, 
+                'tipos': [],
+                'genero': {'M': 0, 'F': 0},
+                'convenio': {'SIM': 0, 'NAO': 0}
+            }
+    
+    return render_template('index.html', stats=stats)
 
 @app.route('/api/estatisticas')
-def api_estatisticas():
-    """API para estatísticas."""
-    if not consultor.conectar():
-        return jsonify({'error': 'Erro ao conectar ao banco'}), 500
+def estatisticas():
+    """Retorna estatísticas gerais do sistema."""
+    conn, erro = conectar_banco()
+    if erro:
+        return jsonify({'erro': erro}), 500
     
     try:
-        stats = consultor.obter_estatisticas()
-        return jsonify(stats)
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-    finally:
-        consultor.desconectar()
-
-@app.route('/exportar')
-def exportar():
-    """Exporta dados para CSV."""
-    if not consultor.conectar():
-        return "Erro ao conectar ao banco de dados", 500
-    
-    try:
-        # Obter filtros
-        filtros = {
-            'nome': request.args.get('nome', '').strip(),
-            'cpf': request.args.get('cpf', '').strip(),
-            'genero': request.args.get('genero', '').strip(),
-            'convenio': request.args.get('convenio', '').strip()
-        }
+        # Total de pessoas
+        total_pessoas = conn.execute("SELECT COUNT(*) FROM pessoas").fetchone()[0]
         
-        # Remover filtros vazios
-        filtros = {k: v for k, v in filtros.items() if v}
+        # Total por tipo
+        tipos = conn.execute("""
+            SELECT tipo, COUNT(*) as total 
+            FROM pessoas 
+            GROUP BY tipo 
+            ORDER BY total DESC
+        """).df()
+        
+        # Total por especialidade (apenas médicos)
+        especialidades = conn.execute("""
+            SELECT especialidade, COUNT(*) as total 
+            FROM pessoas 
+            WHERE tipo = 'MEDICO' AND especialidade IS NOT NULL
+            GROUP BY especialidade 
+            ORDER BY total DESC 
+            LIMIT 10
+        """).df()
+        
+        conn.close()
+        
+        return jsonify({
+            'total_pessoas': total_pessoas,
+            'tipos': tipos.to_dict('records'),
+            'especialidades': especialidades.to_dict('records')
+        })
+    
+    except Exception as e:
+        conn.close()
+        return jsonify({'erro': str(e)}), 500
+
+@app.route('/api/pessoas')
+def listar_pessoas():
+    """Lista pessoas com paginação."""
+    try:
+        pagina = int(request.args.get('pagina', 1))
+        limite = int(request.args.get('limite', 50))
+        tipo = request.args.get('tipo', '')
+        busca = request.args.get('busca', '')
+        
+        print(f"DEBUG: Filtros - pagina={pagina}, limite={limite}, tipo='{tipo}', busca='{busca}'")
+        
+        offset = (pagina - 1) * limite
+        
+        conn, erro = conectar_banco()
+        if erro:
+            print(f"DEBUG: Erro ao conectar: {erro}")
+            return jsonify({'erro': erro}), 500
         
         # Construir query
-        query = "SELECT * FROM pacientes_duckdb WHERE 1=1"
+        where_conditions = []
         params = []
         
-        for campo, valor in filtros.items():
-            if campo == 'nome':
-                query += " AND nome_completo ILIKE ?"
-                params.append(f"%{valor}%")
-            elif campo == 'cpf':
-                query += " AND cpf LIKE ?"
-                params.append(f"%{valor}%")
-            elif campo == 'genero':
-                query += " AND genero = ?"
-                params.append(valor)
-            elif campo == 'convenio':
-                query += " AND convenio = ?"
-                params.append(valor)
+        if tipo:
+            where_conditions.append("tipo = ?")
+            params.append(tipo)
         
-        # Exportar para CSV
-        arquivo_csv = f"pacientes_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-        consultor.conn.execute(f"COPY ({query}) TO '{arquivo_csv}' WITH CSV HEADER", params)
+        if busca:
+            where_conditions.append("(nome_completo ILIKE ? OR cpf ILIKE ? OR codigo ILIKE ?)")
+            params.extend([f"%{busca}%", f"%{busca}%", f"%{busca}%"])
         
-        return f"Dados exportados para: {arquivo_csv}"
+        where_clause = "WHERE " + " AND ".join(where_conditions) if where_conditions else ""
+        print(f"DEBUG: where_clause='{where_clause}', params={params}")
         
+        # Query principal
+        query = f"""
+            SELECT p.*, m.nome as municipio_nome
+            FROM pessoas p
+            LEFT JOIN municipios m ON CAST(p.cod_municipio AS BIGINT) = m.codigo_ibge
+            {where_clause}
+            ORDER BY p.id
+            LIMIT ? OFFSET ?
+        """
+        params.extend([limite, offset])
+        
+        pessoas = conn.execute(query, params).df()
+        print(f"DEBUG: Encontrados {len(pessoas)} registros")
+        
+        # Tratar valores NaN/None para JSON
+        pessoas = pessoas.fillna('')
+        
+        # Contar total
+        count_query = f"""
+            SELECT COUNT(*)
+            FROM pessoas p
+            LEFT JOIN municipios m ON CAST(p.cod_municipio AS BIGINT) = m.codigo_ibge
+            {where_clause}
+        """
+        total = conn.execute(count_query, params[:-2]).fetchone()[0]
+        
+        conn.close()
+        
+        # Converter para dict e tratar valores problemáticos
+        pessoas_dict = pessoas.to_dict('records')
+        for pessoa in pessoas_dict:
+            for key, value in pessoa.items():
+                if pd.isna(value) or value is None:
+                    pessoa[key] = ''
+                elif isinstance(value, (int, float)) and (pd.isna(value) or str(value) == 'nan'):
+                    pessoa[key] = ''
+        
+        return jsonify({
+            'pessoas': pessoas_dict,
+            'total': int(total),
+            'pagina': pagina,
+            'limite': limite,
+            'total_paginas': int((total + limite - 1) // limite)
+        })
+    
     except Exception as e:
-        return f"Erro na exportação: {e}", 500
-    finally:
-        consultor.desconectar()
+        return jsonify({'erro': str(e)}), 500
+
+@app.route('/api/medico/<codigo_medico>/hospitais')
+def hospitais_medico(codigo_medico):
+    """Retorna os 3 hospitais mais próximos do médico em 30km."""
+    conn, erro = conectar_banco()
+    if erro:
+        return jsonify({'erro': erro}), 500
+    
+    try:
+        # Buscar dados do médico
+        medico = conn.execute("""
+            SELECT p.*, m.latitude as lat_medico, m.longitude as lon_medico
+            FROM pessoas p
+            LEFT JOIN municipios m ON CAST(p.cod_municipio AS BIGINT) = m.codigo_ibge
+            WHERE p.codigo = ? AND p.tipo = 'MEDICO'
+        """, [codigo_medico]).fetchone()
+        
+        if not medico:
+            return jsonify({'erro': 'Médico não encontrado'}), 404
+        
+        # Buscar todos os hospitais (sem filtro de especialidade)
+        hospitais = conn.execute("""
+            SELECT h.*, h.latitude as lat_hospital, h.longitude as lon_hospital
+            FROM hospitais h
+            WHERE h.latitude IS NOT NULL 
+            AND h.longitude IS NOT NULL
+        """)
+        
+        hospitais_df = hospitais.df()
+        
+        if len(hospitais_df) == 0:
+            return jsonify({'hospitais': [], 'medico': dict(zip([col[0] for col in conn.description], medico))})
+        
+        # Calcular distâncias
+        def calcular_distancia(lat1, lon1, lat2, lon2):
+            from math import radians, cos, sin, asin, sqrt
+            if pd.isna(lat1) or pd.isna(lon1) or pd.isna(lat2) or pd.isna(lon2):
+                return float('inf')
+            
+            lat1, lon1, lat2, lon2 = map(radians, [lat1, lon1, lat2, lon2])
+            dlat = lat2 - lat1
+            dlon = lon2 - lon1
+            a = sin(dlat/2)**2 + cos(lat1) * cos(lat2) * sin(dlon/2)**2
+            c = 2 * asin(sqrt(a))
+            r = 6371
+            return c * r
+        
+        hospitais_df['distancia_km'] = hospitais_df.apply(
+            lambda h: calcular_distancia(
+                medico[9], medico[10],  # lat_medico, lon_medico
+                h['lat_hospital'], h['lon_hospital']
+            ), axis=1
+        )
+        
+        # Filtrar por distância máxima (30km) e pegar os 3 mais próximos
+        hospitais_proximos = hospitais_df[
+            hospitais_df['distancia_km'] <= 30
+        ].sort_values('distancia_km').head(3)
+        
+        conn.close()
+        
+        return jsonify({
+            'medico': {
+                'codigo': medico[1],
+                'nome': medico[3],
+                'especialidade': medico[11],  # índice correto da especialidade
+                'municipio': medico[6]
+            },
+            'hospitais': hospitais_proximos.to_dict('records')
+        })
+    
+    except Exception as e:
+        conn.close()
+        return jsonify({'erro': str(e)}), 500
 
 if __name__ == '__main__':
-    # Verificar se o banco existe
-    if not os.path.exists('pacientes_duckdb.db'):
-        print("❌ Banco DuckDB não encontrado!")
-        print("Execute primeiro: python migrar_duckdb_final.py")
-        exit(1)
-    
-    print("🚀 Iniciando aplicação web...")
-    print("📊 Banco de dados: pacientes_duckdb.db")
-    print("🌐 Acesse: http://localhost:5000")
+    print("=" * 60)
+    print("SISTEMA DE ALOCAÇÃO - INTERFACE WEB")
+    print("=" * 60)
+    print(f"Banco de dados: {BANCO_DUCKDB}")
+    print(f"Status: {'OK' if os.path.exists(BANCO_DUCKDB) else 'ERRO - Banco não encontrado'}")
+    print("=" * 60)
+    print("Acesse: http://localhost:5000")
+    print("=" * 60)
     
     app.run(debug=True, host='0.0.0.0', port=5000)

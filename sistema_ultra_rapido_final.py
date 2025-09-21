@@ -38,29 +38,16 @@ class SistemaUltraRapidoFinal:
         }
     
     def executar_processar_ultra_rapido(self):
-        """Executa o processar_ultra_rapido.py que já funciona bem."""
-        print("🚀 FASE 1: Executando processar_ultra_rapido.py...")
+        """Pula o processamento de pacientes - já foi feito pelo main.py."""
+        print(" FASE 1: Pacientes já processados pelo main.py - Pulando...")
         
-        try:
-            # Executar o script que já funciona bem
-            result = subprocess.run([
-                sys.executable, 'processar_ultra_rapido.py'
-            ], capture_output=True, text=True, timeout=300)  # 5 minutos timeout
-            
-            if result.returncode == 0:
-                print("✅ processar_ultra_rapido.py executado com sucesso!")
-                print("📊 Output:", result.stdout[-500:])  # Últimas 500 chars
-                return True
-            else:
-                print("❌ Erro no processar_ultra_rapido.py:")
-                print(result.stderr)
-                return False
-                
-        except subprocess.TimeoutExpired:
-            print("❌ Timeout no processar_ultra_rapido.py")
-            return False
-        except Exception as e:
-            print(f"❌ Erro ao executar processar_ultra_rapido.py: {e}")
+        # Verificar se o banco de pacientes existe
+        banco_pacientes = os.path.join(self.pasta_bancos, 'pacientes_ultra_novo.db')
+        if os.path.exists(banco_pacientes):
+            print(f"OK Banco de pacientes encontrado: {banco_pacientes}")
+            return True
+        else:
+            print(f"ERRO Banco de pacientes não encontrado: {banco_pacientes}")
             return False
     
     def conectar_duckdb_ultra(self):
@@ -74,9 +61,9 @@ class SistemaUltraRapidoFinal:
             self.conn_duckdb.execute("SET enable_progress_bar=true")
             
             self._criar_estrutura_duckdb()
-            print(f"🚀 DuckDB conectado: {self.banco_duckdb}")
+            print(f" DuckDB conectado: {self.banco_duckdb}")
         except Exception as e:
-            print(f"❌ Erro ao conectar DuckDB: {e}")
+            print(f"ERRO Erro ao conectar DuckDB: {e}")
             raise
     
     def _criar_estrutura_duckdb(self):
@@ -147,48 +134,48 @@ class SistemaUltraRapidoFinal:
             self.conn_duckdb.execute('CREATE INDEX idx_hospitais_especialidades ON hospitais(especialidades)')
             self.conn_duckdb.execute('CREATE INDEX idx_alocacoes_pessoa ON alocacoes(codigo_pessoa)')
             
-            print("✅ Estrutura DuckDB criada!")
+            print("OK Estrutura DuckDB criada!")
             
         except Exception as e:
-            print(f"❌ Erro ao criar estrutura DuckDB: {e}")
+            print(f"ERRO Erro ao criar estrutura DuckDB: {e}")
             raise
     
     def processar_estados_municipios(self):
         """Processa estados e municípios rapidamente."""
         try:
-            print("\n🌍 Processando ESTADOS e MUNICÍPIOS...")
+            print("\n Processando ESTADOS e MUNICÍPIOS...")
             
             # Estados
             if os.path.exists(f'{self.pasta_data}/estados.csv'):
                 df_estados = pd.read_csv(f'{self.pasta_data}/estados.csv')
                 self.conn_duckdb.execute('DROP TABLE IF EXISTS estados')
                 self.conn_duckdb.execute("CREATE TABLE estados AS SELECT * FROM df_estados")
-                print(f"  ✅ {len(df_estados):,} estados processados!")
+                print(f"  OK {len(df_estados):,} estados processados!")
             
             # Municípios
             if os.path.exists(f'{self.pasta_data}/municipios.csv'):
                 df_municipios = pd.read_csv(f'{self.pasta_data}/municipios.csv')
                 self.conn_duckdb.execute('DROP TABLE IF EXISTS municipios')
                 self.conn_duckdb.execute("CREATE TABLE municipios AS SELECT * FROM df_municipios")
-                print(f"  ✅ {len(df_municipios):,} municípios processados!")
+                print(f"  OK {len(df_municipios):,} municípios processados!")
             
             return True
             
         except Exception as e:
-            print(f"❌ Erro ao processar estados/municípios: {e}")
+            print(f"ERRO Erro ao processar estados/municípios: {e}")
             return False
     
     def processar_hospitais_ultra_rapido(self):
         """Processa hospitais ultra rapidamente."""
         try:
-            print("\n🏥 Processando HOSPITAIS...")
+            print("\n Processando HOSPITAIS...")
             
             if not os.path.exists(f'{self.pasta_data}/hospitais.csv'):
-                print("❌ Arquivo hospitais.csv não encontrado!")
+                print("ERRO Arquivo hospitais.csv não encontrado!")
                 return False
             
             df_hospitais = pd.read_csv(f'{self.pasta_data}/hospitais.csv')
-            print(f"📊 Total de hospitais: {len(df_hospitais):,}")
+            print(f" Total de hospitais: {len(df_hospitais):,}")
             
             # Adicionar coordenadas dos municípios
             df_hospitais = df_hospitais.merge(
@@ -210,24 +197,24 @@ class SistemaUltraRapidoFinal:
                 FROM df_hospitais
             """)
             
-            print(f"✅ {len(df_hospitais):,} hospitais processados!")
+            print(f"OK {len(df_hospitais):,} hospitais processados!")
             return True
             
         except Exception as e:
-            print(f"❌ Erro ao processar hospitais: {e}")
+            print(f"ERRO Erro ao processar hospitais: {e}")
             return False
     
     def processar_medicos_ultra_rapido(self):
         """Processa médicos ultra rapidamente."""
         try:
-            print("\n👨‍⚕️ Processando MÉDICOS...")
+            print("\n Processando MÉDICOS...")
             
             if not os.path.exists(f'{self.pasta_data}/medicos.csv'):
-                print("❌ Arquivo medicos.csv não encontrado!")
+                print("ERRO Arquivo medicos.csv não encontrado!")
                 return False
             
             df_medicos = pd.read_csv(f'{self.pasta_data}/medicos.csv')
-            print(f"📊 Total de médicos: {len(df_medicos):,}")
+            print(f" Total de médicos: {len(df_medicos):,}")
             
             # Adicionar coordenadas dos municípios
             df_medicos = df_medicos.merge(
@@ -252,33 +239,35 @@ class SistemaUltraRapidoFinal:
                 FROM df_medicos
             """)
             
-            print(f"✅ {len(df_medicos):,} médicos processados!")
+            print(f"OK {len(df_medicos):,} médicos processados!")
             return True
             
         except Exception as e:
-            print(f"❌ Erro ao processar médicos: {e}")
+            print(f"ERRO Erro ao processar médicos: {e}")
             return False
     
     def migrar_pacientes_sqlite_para_duckdb(self):
         """Migra pacientes do SQLite para DuckDB super rápido."""
         try:
-            print("\n🔄 Migrando pacientes do SQLite para DuckDB...")
+            print("\n Migrando pacientes do SQLite para DuckDB...")
             
-            if not os.path.exists(self.banco_sqlite):
-                print(f"❌ Banco SQLite não encontrado: {self.banco_sqlite}")
+            # Usar o banco de pacientes da pasta bancos_duckdb
+            banco_pacientes = os.path.join(self.pasta_bancos, 'pacientes_ultra_novo.db')
+            if not os.path.exists(banco_pacientes):
+                print(f"ERRO Banco SQLite não encontrado: {banco_pacientes}")
                 return False
             
             # Conectar ao SQLite
             import sqlite3
-            conn_sqlite = sqlite3.connect(self.banco_sqlite)
+            conn_sqlite = sqlite3.connect(banco_pacientes)
             
             # Migrar pacientes
-            print("  📊 Lendo pacientes do SQLite...")
+            print("   Lendo pacientes do SQLite...")
             df_pacientes = pd.read_sql_query("SELECT * FROM pacientes_ultra", conn_sqlite)
-            print(f"  📊 {len(df_pacientes):,} pacientes lidos do SQLite")
+            print(f"   {len(df_pacientes):,} pacientes lidos do SQLite")
             
             # Adicionar coordenadas dos municípios
-            print("  🌍 Adicionando coordenadas...")
+            print("   Adicionando coordenadas...")
             df_pacientes = df_pacientes.merge(
                 self.conn_duckdb.execute("SELECT codigo_ibge, latitude, longitude FROM municipios").df(),
                 left_on='cod_municipio',
@@ -296,7 +285,7 @@ class SistemaUltraRapidoFinal:
             )
             
             # Inserir no DuckDB
-            print("  💾 Inserindo no DuckDB...")
+            print("   Inserindo no DuckDB...")
             self.conn_duckdb.execute("""
                 INSERT INTO pessoas (
                     id, codigo, tipo, nome_completo, cpf, genero, cod_municipio, bairro,
@@ -308,21 +297,21 @@ class SistemaUltraRapidoFinal:
             """)
             
             conn_sqlite.close()
-            print(f"  ✅ {len(df_pacientes):,} pacientes migrados!")
+            print(f"  OK {len(df_pacientes):,} pacientes migrados!")
             
             return True
             
         except Exception as e:
-            print(f"❌ Erro na migração: {e}")
+            print(f"ERRO Erro na migração: {e}")
             return False
     
     def executar_alocacao_ultra_massiva(self):
         """Executa alocação ultra massiva."""
         try:
-            print("\n🚀 Executando ALOCOÇÃO ULTRA MASSIVA...")
+            print("\n Executando ALOCOÇÃO ULTRA MASSIVA...")
             
             # Alocar médicos
-            print("  👨‍⚕️ Alocando médicos...")
+            print("   Alocando médicos...")
             self.conn_duckdb.execute('''
                 INSERT INTO alocacoes (
                     id, codigo_pessoa, tipo_pessoa, codigo_hospital, especialidade,
@@ -370,10 +359,10 @@ class SistemaUltraRapidoFinal:
             ''')
             
             medicos_count = self.conn_duckdb.execute("SELECT COUNT(*) FROM alocacoes WHERE tipo_pessoa = 'MEDICO'").fetchone()[0]
-            print(f"  ✅ {medicos_count:,} alocações de médicos criadas!")
+            print(f"  OK {medicos_count:,} alocações de médicos criadas!")
             
             # Alocar pacientes
-            print("  🏥 Alocando pacientes...")
+            print("   Alocando pacientes...")
             self.conn_duckdb.execute('''
                 INSERT INTO alocacoes (
                     id, codigo_pessoa, tipo_pessoa, codigo_hospital, especialidade,
@@ -413,17 +402,17 @@ class SistemaUltraRapidoFinal:
             ''')
             
             pacientes_count = self.conn_duckdb.execute("SELECT COUNT(*) FROM alocacoes WHERE tipo_pessoa = 'PACIENTE'").fetchone()[0]
-            print(f"  ✅ {pacientes_count:,} alocações de pacientes criadas!")
+            print(f"  OK {pacientes_count:,} alocações de pacientes criadas!")
             
             return True
             
         except Exception as e:
-            print(f"❌ Erro na alocação: {e}")
+            print(f"ERRO Erro na alocação: {e}")
             return False
     
     def executar_sistema_completo(self):
         """Executa o sistema completo ultra rápido."""
-        print("🚀 INICIANDO SISTEMA ULTRA RÁPIDO FINAL")
+        print(" INICIANDO SISTEMA ULTRA RÁPIDO FINAL")
         print("=" * 80)
         
         inicio_total = time.time()
@@ -466,25 +455,25 @@ class SistemaUltraRapidoFinal:
             hospitais_count = self.conn_duckdb.execute("SELECT COUNT(*) FROM hospitais").fetchone()[0]
             alocacoes_count = self.conn_duckdb.execute("SELECT COUNT(*) FROM alocacoes").fetchone()[0]
             
-            print(f"\n🎉 SISTEMA ULTRA RÁPIDO FINAL CONCLUÍDO!")
-            print(f"⏱️ Tempo total: {tempo_total:.1f} segundos")
-            print(f"📊 Estatísticas:")
+            print(f"\n SISTEMA ULTRA RÁPIDO FINAL CONCLUÍDO!")
+            print(f" Tempo total: {tempo_total:.1f} segundos")
+            print(f" Estatísticas:")
             print(f"  👥 Total de pessoas: {total_pessoas:,}")
-            print(f"  👨‍⚕️ Médicos: {medicos_count:,}")
-            print(f"  🏥 Pacientes: {pacientes_count:,}")
-            print(f"  🏥 Hospitais: {hospitais_count:,}")
+            print(f"   Médicos: {medicos_count:,}")
+            print(f"   Pacientes: {pacientes_count:,}")
+            print(f"   Hospitais: {hospitais_count:,}")
             print(f"  🔗 Alocações: {alocacoes_count:,}")
             print(f"📁 Banco final salvo em: {self.banco_duckdb}")
             
             # Limpar arquivo temporário
             if os.path.exists(self.banco_sqlite):
                 os.remove(self.banco_sqlite)
-                print("🧹 Arquivo temporário SQLite removido!")
+                print(" Arquivo temporário SQLite removido!")
             
             return True
             
         except Exception as e:
-            print(f"❌ Erro no sistema: {e}")
+            print(f"ERRO Erro no sistema: {e}")
             return False
         finally:
             if self.conn_duckdb:

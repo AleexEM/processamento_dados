@@ -3,396 +3,458 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Consulta de Pacientes - DuckDB</title>
+    <title>Sistema de Alocação - Dashboard</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
-        .stats-card {
+        .card-stat {
+            transition: transform 0.3s ease;
+        }
+        .card-stat:hover {
+            transform: translateY(-5px);
+        }
+        .bg-gradient-primary {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border-radius: 15px;
-            padding: 20px;
-            margin-bottom: 20px;
         }
-        .filter-card {
-            background: #f8f9fa;
-            border-radius: 15px;
-            padding: 20px;
-            margin-bottom: 20px;
+        .bg-gradient-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
         }
-        .table-container {
-            background: white;
-            border-radius: 15px;
-            padding: 20px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        .bg-gradient-warning {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
         }
-        .loading {
-            display: none;
-        }
-        .paciente-row:hover {
-            background-color: #f8f9fa;
-        }
-        .badge-cid {
-            background-color: #e74c3c;
-        }
-        .badge-convenio {
-            background-color: #27ae60;
-        }
-        .badge-genero {
-            background-color: #3498db;
+        .bg-gradient-info {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
         }
     </style>
 </head>
 <body class="bg-light">
-    <div class="container-fluid py-4">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-gradient-primary">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-hospital-alt me-2"></i>
+                Sistema de Alocação
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#dashboard">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#pessoas">Pessoas</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#relatorios">Relatórios</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mt-4">
         <!-- Header -->
         <div class="row mb-4">
             <div class="col-12">
-                <div class="stats-card text-center">
-                    <h1><i class="fas fa-database"></i> Consulta de Pacientes</h1>
-                    <p class="mb-0">Sistema de consulta baseado em DuckDB - {{ "{:,}".format(stats.total) }} pacientes</p>
+                <div class="card bg-gradient-primary text-white">
+                    <div class="card-body text-center">
+                        <h1 class="card-title mb-3">
+                            <i class="fas fa-chart-line me-2"></i>
+                            Dashboard do Sistema
+                        </h1>
+                        <p class="mb-0">Sistema de consulta baseado em DuckDB - {{ "{:,}".format(stats.total) }} pessoas cadastradas</p>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Estatísticas -->
+        <!-- Statistics Cards -->
         <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h5 class="card-title text-primary">{{ "{:,}".format(stats.total) }}</h5>
-                        <p class="card-text">Total de Pacientes</p>
+            <!-- Total de Pessoas -->
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card card-stat bg-gradient-success text-white h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-users fa-3x mb-3"></i>
+                        <h5 class="card-title">{{ "{:,}".format(stats.total) }}</h5>
+                        <p class="card-text">Total de Pessoas</p>
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h5 class="card-title text-success">{{ "{:,}".format(stats.genero.get('F', 0)) }}</h5>
-                        <p class="card-text">Feminino</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h5 class="card-title text-info">{{ "{:,}".format(stats.genero.get('M', 0)) }}</h5>
+
+            <!-- Por Gênero - Masculino -->
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card card-stat bg-gradient-info text-white h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-male fa-3x mb-3"></i>
+                        <h5 class="card-title">{{ "{:,}".format(stats.genero.get('M', 0)) }}</h5>
                         <p class="card-text">Masculino</p>
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h5 class="card-title text-warning">{{ "{:,}".format(stats.convenio.get('SIM', 0)) }}</h5>
+
+            <!-- Por Gênero - Feminino -->
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card card-stat bg-gradient-warning text-white h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-female fa-3x mb-3"></i>
+                        <h5 class="card-title">{{ "{:,}".format(stats.genero.get('F', 0)) }}</h5>
+                        <p class="card-text">Feminino</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Com Convênio -->
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card card-stat bg-gradient-primary text-white h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-id-card fa-3x mb-3"></i>
+                        <h5 class="card-title">{{ "{:,}".format(stats.convenio.get('SIM', 0)) }}</h5>
                         <p class="card-text">Com Convênio</p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Filtros -->
+        <!-- Charts Row -->
         <div class="row mb-4">
-            <div class="col-12">
-                <div class="filter-card">
-                    <h5><i class="fas fa-filter"></i> Filtros de Busca</h5>
-                    <form id="filtros-form">
-                        <div class="row">
-                            <div class="col-md-3 mb-3">
-                                <label for="nome" class="form-label">Nome Completo</label>
-                                <input type="text" class="form-control" id="nome" name="nome" placeholder="Digite o nome...">
-                            </div>
-                            <div class="col-md-3 mb-3">
-                                <label for="cpf" class="form-label">CPF</label>
-                                <input type="text" class="form-control" id="cpf" name="cpf" placeholder="Digite o CPF...">
-                            </div>
-                            <div class="col-md-3 mb-3">
-                                <label for="codigo" class="form-label">Código</label>
-                                <input type="text" class="form-control" id="codigo" name="codigo" placeholder="Digite o código...">
-                            </div>
-                            <div class="col-md-3 mb-3">
-                                <label for="genero" class="form-label">Gênero</label>
-                                <select class="form-select" id="genero" name="genero">
-                                    <option value="">Todos</option>
-                                    {% for genero in opcoes.generos %}
-                                    <option value="{{ genero }}">{{ genero }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-md-3 mb-3">
-                                <label for="convenio" class="form-label">Convênio</label>
-                                <select class="form-select" id="convenio" name="convenio">
-                                    <option value="">Todos</option>
-                                    {% for convenio in opcoes.convenios %}
-                                    <option value="{{ convenio }}">{{ convenio }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-md-3 mb-3">
-                                <label for="cid_10" class="form-label">CID-10</label>
-                                <input type="text" class="form-control" id="cid_10" name="cid_10" placeholder="Digite o CID-10...">
-                            </div>
-                            <div class="col-md-3 mb-3">
-                                <label for="municipio" class="form-label">Município</label>
-                                <select class="form-select" id="municipio" name="municipio">
-                                    <option value="">Todos</option>
-                                    {% if opcoes.municipios %}
-                                    <optgroup label="Municípios com nome">
-                                        {% for codigo, nome, total in opcoes.municipios %}
-                                        <option value="{{ codigo }}">{{ nome }} ({{ "{:,}".format(total) }})</option>
-                                        {% endfor %}
-                                    </optgroup>
-                                    {% endif %}
-                                    {% if opcoes.municipios_sem_nome %}
-                                    <optgroup label="Códigos sem correspondência">
-                                        {% for codigo, total in opcoes.municipios_sem_nome %}
-                                        <option value="{{ codigo }}">Código {{ codigo }} ({{ "{:,}".format(total) }})</option>
-                                        {% endfor %}
-                                    </optgroup>
-                                    {% endif %}
-                                </select>
-                            </div>
-                            <div class="col-md-3 mb-3">
-                                <label for="bairro" class="form-label">Bairro</label>
-                                <input type="text" class="form-control" id="bairro" name="bairro" placeholder="Digite o bairro...">
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-md-3 mb-3">
-                                <label for="limite" class="form-label">Registros por página</label>
-                                <select class="form-select" id="limite" name="limite">
-                                    <option value="25">25</option>
-                                    <option value="50" selected>50</option>
-                                    <option value="100">100</option>
-                                    <option value="200">200</option>
-                                </select>
-                            </div>
-                            <div class="col-md-9 mb-3 d-flex align-items-end">
-                                <button type="submit" class="btn btn-primary me-2">
-                                    <i class="fas fa-search"></i> Buscar
-                                </button>
-                                <button type="button" class="btn btn-secondary me-2" onclick="limparFiltros()">
-                                    <i class="fas fa-eraser"></i> Limpar
-                                </button>
-                                <button type="button" class="btn btn-success" onclick="exportarDados()">
-                                    <i class="fas fa-download"></i> Exportar CSV
-                                </button>
-                            </div>
-                        </div>
-                    </form>
+            <!-- Por Tipo -->
+            <div class="col-lg-6 mb-3">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-chart-pie me-2"></i>
+                            Distribuição por Tipo
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="tipoChart" width="400" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Por Convênio -->
+            <div class="col-lg-6 mb-3">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-chart-donut me-2"></i>
+                            Distribuição por Convênio
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="convenioChart" width="400" height="200"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Tabela de Resultados -->
+        <!-- Data Table -->
         <div class="row">
             <div class="col-12">
-                <div class="table-container">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5><i class="fas fa-table"></i> Resultados da Busca</h5>
-                        <div class="loading">
-                            <div class="spinner-border spinner-border-sm" role="status">
-                                <span class="visually-hidden">Carregando...</span>
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-table me-2"></i>
+                            Lista de Pessoas
+                        </h5>
                             </div>
-                        </div>
+                    <div class="card-body">
+                        <!-- Filters -->
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <select class="form-select" id="tipoFilter">
+                                    <option value="">Todos os tipos</option>
+                                    {% for tipo in stats.tipos %}
+                                    <option value="{{ tipo.tipo }}">{{ tipo.tipo }} ({{ "{:,}".format(tipo.total) }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <input type="text" class="form-control" id="searchInput" placeholder="Buscar por nome, CPF ou código...">
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn btn-primary w-100" onclick="loadPessoas()">
+                                    <i class="fas fa-search"></i> Buscar
+                                </button>
+            </div>
+        </div>
+
+                        <!-- Table -->
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nome</th>
+                                        <th>Tipo</th>
+                                        <th>Gênero</th>
+                                        <th>Convênio</th>
+                                        <th>Município</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pessoasTable">
+                                    <tr>
+                                        <td colspan="6" class="text-center">
+                                            <i class="fas fa-spinner fa-spin me-2"></i>
+                                            Carregando dados...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
                     </div>
                     
-                    <div id="resultados-container">
-                        <div class="text-center text-muted">
-                            <i class="fas fa-search fa-3x mb-3"></i>
-                            <p>Use os filtros acima para buscar pacientes</p>
-                        </div>
+                        <!-- Pagination -->
+                        <nav aria-label="Paginação">
+                            <ul class="pagination justify-content-center" id="pagination">
+                                <!-- Pagination will be loaded here -->
+                            </ul>
+                        </nav>
                     </div>
-                    
-                    <!-- Paginação -->
-                    <nav id="paginacao" class="mt-3" style="display: none;">
-                        <ul class="pagination justify-content-center">
-                        </ul>
-                    </nav>
                 </div>
             </div>
         </div>
     </div>
 
+    <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
     <script>
-        let paginaAtual = 1;
-        let totalPaginas = 1;
-        let filtrosAtivos = {};
+        // Load data on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadPessoas();
+            createCharts();
+        });
 
-        // Buscar pacientes
-        async function buscarPacientes(pagina = 1) {
-            const loading = document.querySelector('.loading');
-            const container = document.getElementById('resultados-container');
-            const paginacao = document.getElementById('paginacao');
+        // Load pessoas data
+        function loadPessoas(page = 1) {
+            const tipo = document.getElementById('tipoFilter').value;
+            const busca = document.getElementById('searchInput').value;
             
-            loading.style.display = 'block';
+            console.log('Carregando pessoas:', {page, tipo, busca});
             
-            try {
-                const params = new URLSearchParams({
-                    pagina: pagina,
-                    limite: document.getElementById('limite').value,
-                    ...filtrosAtivos
-                });
+            fetch(`/api/pessoas?pagina=${page}&tipo=${tipo}&busca=${busca}`)
+                .then(response => {
+                    console.log('Response status:', response.status);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Dados recebidos:', data);
+                    
+                    if (data.erro) {
+                        document.getElementById('pessoasTable').innerHTML = 
+                            `<tr><td colspan="7" class="text-center text-danger">Erro: ${data.erro}</td></tr>`;
+                        return;
+                    }
                 
-                const response = await fetch(`/api/pacientes?${params}`);
-                const data = await response.json();
-                
-                if (data.error) {
-                    container.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
-                    return;
-                }
-                
-                // Exibir resultados
-                if (data.pacientes.length === 0) {
-                    container.innerHTML = `
-                        <div class="text-center text-muted">
-                            <i class="fas fa-exclamation-circle fa-3x mb-3"></i>
-                            <p>Nenhum paciente encontrado com os filtros aplicados</p>
-                        </div>
-                    `;
-                    paginacao.style.display = 'none';
+                    // Update table
+                    let tableHTML = '';
+                    if (data.pessoas.length === 0) {
+                        tableHTML = '<tr><td colspan="7" class="text-center">Nenhuma pessoa encontrada</td></tr>';
                 } else {
-                    container.innerHTML = gerarTabela(data.pacientes);
-                    gerarPaginacao(data.paginacao);
-                    paginacao.style.display = 'block';
-                }
-                
-                paginaAtual = pagina;
-                
-            } catch (error) {
-                container.innerHTML = `<div class="alert alert-danger">Erro ao buscar pacientes: ${error.message}</div>`;
-            } finally {
-                loading.style.display = 'none';
-            }
-        }
-
-        // Gerar tabela HTML
-        function gerarTabela(pacientes) {
-            let html = `
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead class="table-dark">
-                            <tr>
-                                <th>Código</th>
-                                <th>CPF</th>
-                                <th>Nome Completo</th>
-                                <th>Gênero</th>
-                                <th>Convênio</th>
-                                <th>CID-10</th>
-                                <th>Município</th>
-                                <th>Bairro</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-            `;
-            
-            pacientes.forEach(paciente => {
-                html += `
-                    <tr class="paciente-row">
-                        <td><code>${paciente.codigo.substring(0, 8)}...</code></td>
-                        <td>${paciente.cpf || '-'}</td>
-                        <td>${paciente.nome_completo || '-'}</td>
-                        <td><span class="badge badge-genero">${paciente.genero || '-'}</span></td>
-                        <td><span class="badge badge-convenio">${paciente.convenio || '-'}</span></td>
-                        <td><span class="badge badge-cid">${paciente.cid_10 || '-'}</span></td>
-                        <td>${paciente.municipio_nome || paciente.cod_municipio || '-'}</td>
-                        <td>${paciente.bairro || '-'}</td>
+                        data.pessoas.forEach(pessoa => {
+                            const acaoButton = pessoa.tipo === 'MEDICO' 
+                                ? `<button class="btn btn-sm btn-info" onclick="verHospitaisMedico('${pessoa.codigo}')">
+                                     <i class="fas fa-hospital"></i> Hospitais
+                                   </button>`
+                                : '<span class="text-muted">-</span>';
+                            
+                            tableHTML += `
+                                <tr>
+                                    <td>${pessoa.id}</td>
+                                    <td>${pessoa.nome_completo || 'N/A'}</td>
+                                    <td><span class="badge bg-primary">${pessoa.tipo || 'N/A'}</span></td>
+                                    <td>${pessoa.genero || 'N/A'}</td>
+                                    <td><span class="badge ${pessoa.convenio === 'SIM' ? 'bg-success' : 'bg-secondary'}">${pessoa.convenio || 'N/A'}</span></td>
+                                    <td>${pessoa.municipio_nome || 'N/A'}</td>
+                                    <td>${acaoButton}</td>
                     </tr>
                 `;
             });
-            
-            html += `
-                        </tbody>
-                    </table>
-                </div>
-            `;
-            
-            return html;
+                    }
+                    document.getElementById('pessoasTable').innerHTML = tableHTML;
+                    
+                    // Update pagination
+                    updatePagination(data.pagina, data.total_paginas);
+                })
+                .catch(error => {
+                    console.error('Erro:', error);
+                    document.getElementById('pessoasTable').innerHTML = 
+                        '<tr><td colspan="7" class="text-center text-danger">Erro ao carregar dados: ' + error.message + '</td></tr>';
+                });
         }
 
-        // Gerar paginação
-        function gerarPaginacao(paginacao) {
-            const ul = document.querySelector('#paginacao ul');
-            ul.innerHTML = '';
+        // Update pagination
+        function updatePagination(currentPage, totalPages) {
+            let paginationHTML = '';
             
-            const { pagina_atual, total_paginas, total_registros } = paginacao;
-            
-            // Info
-            const info = document.createElement('li');
-            info.className = 'page-item disabled';
-            info.innerHTML = `<span class="page-link">Página ${pagina_atual} de ${total_paginas} (${total_registros.toLocaleString()} registros)</span>`;
-            ul.appendChild(info);
-            
-            // Botão anterior
-            if (pagina_atual > 1) {
-                const prev = document.createElement('li');
-                prev.className = 'page-item';
-                prev.innerHTML = `<a class="page-link" href="#" onclick="buscarPacientes(${pagina_atual - 1})">Anterior</a>`;
-                ul.appendChild(prev);
+            // Previous button
+            if (currentPage > 1) {
+                paginationHTML += `<li class="page-item"><a class="page-link" href="#" onclick="loadPessoas(${currentPage - 1})">Anterior</a></li>`;
             }
             
-            // Páginas
-            const inicio = Math.max(1, pagina_atual - 2);
-            const fim = Math.min(total_paginas, pagina_atual + 2);
-            
-            for (let i = inicio; i <= fim; i++) {
-                const li = document.createElement('li');
-                li.className = `page-item ${i === pagina_atual ? 'active' : ''}`;
-                li.innerHTML = `<a class="page-link" href="#" onclick="buscarPacientes(${i})">${i}</a>`;
-                ul.appendChild(li);
+            // Page numbers
+            for (let i = Math.max(1, currentPage - 2); i <= Math.min(totalPages, currentPage + 2); i++) {
+                paginationHTML += `<li class="page-item ${i === currentPage ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="loadPessoas(${i})">${i}</a>
+                </li>`;
             }
             
-            // Botão próximo
-            if (pagina_atual < total_paginas) {
-                const next = document.createElement('li');
-                next.className = 'page-item';
-                next.innerHTML = `<a class="page-link" href="#" onclick="buscarPacientes(${pagina_atual + 1})">Próximo</a>`;
-                ul.appendChild(next);
+            // Next button
+            if (currentPage < totalPages) {
+                paginationHTML += `<li class="page-item"><a class="page-link" href="#" onclick="loadPessoas(${currentPage + 1})">Próximo</a></li>`;
             }
-        }
-
-        // Limpar filtros
-        function limparFiltros() {
-            document.getElementById('filtros-form').reset();
-            filtrosAtivos = {};
-            document.getElementById('resultados-container').innerHTML = `
-                <div class="text-center text-muted">
-                    <i class="fas fa-search fa-3x mb-3"></i>
-                    <p>Use os filtros acima para buscar pacientes</p>
-                </div>
-            `;
-            document.getElementById('paginacao').style.display = 'none';
-        }
-
-        // Exportar dados
-        function exportarDados() {
-            const params = new URLSearchParams(filtrosAtivos);
-            window.open(`/exportar?${params}`, '_blank');
-        }
-
-        // Event listeners
-        document.getElementById('filtros-form').addEventListener('submit', function(e) {
-            e.preventDefault();
             
-            const formData = new FormData(this);
-            filtrosAtivos = {};
-            
-            for (let [key, value] of formData.entries()) {
-                if (value.trim()) {
-                    filtrosAtivos[key] = value.trim();
+            document.getElementById('pagination').innerHTML = paginationHTML;
+        }
+
+        // Create charts
+        function createCharts() {
+            // Tipo Chart
+            const tipoCtx = document.getElementById('tipoChart').getContext('2d');
+            new Chart(tipoCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: {{ stats.tipos | map(attribute='tipo') | list | tojson }},
+                    datasets: [{
+                        data: {{ stats.tipos | map(attribute='total') | list | tojson }},
+                        backgroundColor: [
+                            '#FF6384',
+                            '#36A2EB',
+                            '#FFCE56',
+                            '#4BC0C0',
+                            '#9966FF'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
                 }
+            });
+
+            // Convênio Chart
+            const convenioCtx = document.getElementById('convenioChart').getContext('2d');
+            new Chart(convenioCtx, {
+                type: 'pie',
+                data: {
+                    labels: ['Com Convênio', 'Sem Convênio'],
+                    datasets: [{
+                        data: [
+                            {{ stats.convenio.get('SIM', 0) }},
+                            {{ stats.convenio.get('NAO', 0) }}
+                        ],
+                        backgroundColor: [
+                            '#28a745',
+                            '#6c757d'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        }
+
+        // Search on Enter key
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                loadPessoas();
             }
-            
-            buscarPacientes(1);
         });
 
-        // Auto-buscar ao carregar a página
-        document.addEventListener('DOMContentLoaded', function() {
-            // Não buscar automaticamente, aguardar o usuário
-        });
+        // Função para ver hospitais do médico
+        function verHospitaisMedico(codigoMedico) {
+            console.log('Buscando hospitais para médico:', codigoMedico);
+            
+            // Mostrar loading
+            const modalBody = document.getElementById('hospitaisModalBody');
+            modalBody.innerHTML = '<div class="text-center"><i class="fas fa-spinner fa-spin me-2"></i>Carregando hospitais...</div>';
+            
+            // Mostrar modal
+            const modal = new bootstrap.Modal(document.getElementById('hospitaisModal'));
+            modal.show();
+            
+            // Buscar hospitais
+            fetch(`/api/medico/${codigoMedico}/hospitais`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.erro) {
+                        modalBody.innerHTML = `<div class="alert alert-danger">Erro: ${data.erro}</div>`;
+                        return;
+                    }
+                    
+                    // Atualizar título do modal
+                    document.getElementById('hospitaisModalTitle').innerHTML = 
+                        `Hospitais Próximos - ${data.medico.nome}`;
+                    
+                    // Mostrar informações do médico
+                    let html = `
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <h6 class="card-title">Informações do Médico</h6>
+                                <p><strong>Nome:</strong> ${data.medico.nome}</p>
+                                <p><strong>Especialidade:</strong> ${data.medico.especialidade}</p>
+                                <p><strong>Município:</strong> ${data.medico.municipio}</p>
+                            </div>
+                        </div>
+                    `;
+                    
+                    if (data.hospitais.length === 0) {
+                        html += '<div class="alert alert-warning">Nenhum hospital encontrado em um raio de 30km.</div>';
+                    } else {
+                        html += '<h6>Hospitais Próximos (máximo 30km):</h6>';
+                        html += '<div class="row">';
+                        
+                        data.hospitais.forEach((hospital, index) => {
+                            html += `
+                                <div class="col-md-4 mb-3">
+                                    <div class="card border-primary">
+                                        <div class="card-body">
+                                            <h6 class="card-title text-primary">${index + 1}º Mais Próximo</h6>
+                                            <p><strong>Nome:</strong> ${hospital.nome}</p>
+                                            <p><strong>Distância:</strong> ${hospital.distancia_km.toFixed(2)} km</p>
+                                            <p><strong>Especialidades:</strong> ${hospital.especialidades}</p>
+                                            <p><strong>Leitos:</strong> ${hospital.leitos_totais || 'N/A'}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        
+                        html += '</div>';
+                    }
+                    
+                    modalBody.innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('Erro:', error);
+                    modalBody.innerHTML = '<div class="alert alert-danger">Erro ao carregar hospitais: ' + error.message + '</div>';
+                });
+        }
     </script>
+
+    <!-- Modal para Hospitais -->
+    <div class="modal fade" id="hospitaisModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="hospitaisModalTitle">Hospitais Próximos</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="hospitaisModalBody">
+                    <!-- Conteúdo será carregado dinamicamente -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
