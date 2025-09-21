@@ -1,0 +1,26 @@
+# Dependências para processamento de arquivos XML grandes
+# Python 3.7+ é recomendado
+
+# Para parsing XML incremental (biblioteca padrão do Python)
+# xml.etree.ElementTree já está incluída no Python
+
+# Para melhor performance com arquivos XML muito grandes (opcional)
+lxml>=4.6.0
+
+# Para banco de dados SQLite (biblioteca padrão do Python)
+# sqlite3 já está incluída no Python
+
+# Para banco de dados DuckDB (muito mais rápido para análises)
+duckdb>=0.9.0
+
+# Para logging e utilitários (bibliotecas padrão do Python)
+# logging, os, sys, datetime, typing, gc já estão incluídas no Python
+
+# Dependências opcionais para análise de dados
+pandas>=1.3.0
+numpy>=1.21.0
+
+# Para interface gráfica (opcional)
+tkinter  # Já incluída no Python
+
+
